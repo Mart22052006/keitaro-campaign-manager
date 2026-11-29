@@ -1,5 +1,6 @@
 from ..clients.keitaro import KeitaroClient
 from ..core.errors import ApiError
+from ..database.models import StreamDraft
 from ..repositories.stream_drafts import StreamDraftRepository
 from ..schemas import DraftAction, DraftOffer, OfferShare, StreamDraftChange, StreamView
 from .offers import OfferService
@@ -15,15 +16,19 @@ class StreamService:
 
     async def list_streams(self, campaign_id: int) -> list[StreamView]:
         streams = await self.keitaro.request("GET", f"/campaigns/{campaign_id}/streams")
-        editable_ids = [stream["id"] for stream in streams if stream.get("schema") == "landings"]
-        drafts = await self.drafts.get_many(editable_ids) if editable_ids else {}
         views = []
         for stream in streams:
-            record = drafts.get(stream["id"])
-            draft = record.offers if record is not None else None
-            metadata = record.published_metadata if record is not None else []
-            offers = draft if draft is not None else published_offers(stream, metadata)
-            views.append((stream, offers, draft is not None))
+            if stream.get("schema") != "landings":
+                views.append((stream, [], False))
+                continue
+
+            stream_id = stream["id"]
+            async with self.drafts.edit(stream_id) as record:
+                # Read under the same per-stream lock as publication.
+                fresh = await self.get_editable_stream(stream_id)
+                published = remember_published_offers(record, fresh)
+                draft = record.offers
+                views.append((fresh, published if draft is None else draft, draft is not None))
 
         names = await self.offers.names() if any(offers for _, offers, _ in views) else {}
         return [stream_view(stream, offers, names, has_draft) for stream, offers, has_draft in views]
@@ -35,9 +40,8 @@ class StreamService:
             if change.action == "add" and change.offer_id not in names:
                 raise ApiError(404, "Оффер отсутствует в каталоге Keitaro.")
 
-            current = record.offers
-            if current is None:
-                current = published_offers(stream, record.published_metadata)
+            published = remember_published_offers(record, stream)
+            current = published if record.offers is None else record.offers
             updated = apply_offer_change(current, change.action, change.offer_id)
             if updated is not None:
                 record.offers = updated
@@ -46,7 +50,7 @@ class StreamService:
     async def cancel_draft(self, stream_id: int) -> StreamView:
         async with self.drafts.edit(stream_id) as record:
             stream = await self.get_editable_stream(stream_id)
-            offers = published_offers(stream, record.published_metadata)
+            offers = remember_published_offers(record, stream)
             names = await self.offers.names()
             record.offers = None
             return stream_view(stream, offers, names, has_draft=False)
@@ -56,6 +60,7 @@ class StreamService:
             stream = await self.get_editable_stream(stream_id)
             names = await self.offers.names()
             if record.offers is not None:
+                published = remember_published_offers(record, stream)
                 active = [
                     {"offer_id": offer["offer_id"], "share": offer["share"], "state": "active"}
                     for offer in record.offers
@@ -64,12 +69,12 @@ class StreamService:
                 result = await self.keitaro.request("PUT", f"/streams/{stream_id}", payload={"offers": active})
                 actual = result.get("offers") if isinstance(result, dict) else None
                 stream["offers"] = actual if isinstance(actual, list) else active
-                record.published_metadata = [
-                    offer for offer in record.offers if offer["removed"] or offer.get("pinned")
-                ]
+                previous = {offer["offer_id"]: offer for offer in published}
+                previous.update((offer["offer_id"], offer) for offer in record.offers)
+                record.published_metadata = list(previous.values())
                 record.offers = None
 
-            offers = published_offers(stream, record.published_metadata)
+            offers = remember_published_offers(record, stream)
             return stream_view(stream, offers, names, has_draft=False)
 
     async def get_editable_stream(self, stream_id: int) -> dict:
@@ -79,11 +84,8 @@ class StreamService:
         return stream
 
 
-def published_offers(stream: dict, metadata: list[DraftOffer]) -> list[DraftOffer]:
-    if stream.get("schema") != "landings":
-        return []
-
-    previous = {offer["offer_id"]: offer for offer in metadata}
+def remember_published_offers(record: StreamDraft, stream: dict) -> list[DraftOffer]:
+    previous = {offer["offer_id"]: offer for offer in record.published_metadata}
     offers: list[DraftOffer] = []
     for offer in stream.get("offers") or []:
         offer_id = offer["offer_id"]
@@ -97,7 +99,12 @@ def published_offers(stream: dict, metadata: list[DraftOffer]) -> list[DraftOffe
         })
 
     active_ids = {offer["offer_id"] for offer in offers}
-    offers.extend(offer for offer in metadata if offer["removed"] and offer["offer_id"] not in active_ids)
+    offers.extend(
+        {"offer_id": offer_id, "share": 0, "removed": True, "pinned": False}
+        for offer_id in previous
+        if offer_id not in active_ids
+    )
+    record.published_metadata = offers
     return offers
 
 

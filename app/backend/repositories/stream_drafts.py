@@ -11,11 +11,6 @@ class StreamDraftRepository:
     def __init__(self, database: Database) -> None:
         self.database = database
 
-    async def get_many(self, stream_ids: list[int]) -> dict[int, StreamDraft]:
-        async with self.database.sessions() as session:
-            drafts = await session.scalars(select(StreamDraft).where(StreamDraft.stream_id.in_(stream_ids)))
-            return {draft.stream_id: draft for draft in drafts}
-
     @asynccontextmanager
     async def edit(self, stream_id: int) -> AsyncIterator[StreamDraft]:
         async with self.database.sessions.begin() as session:

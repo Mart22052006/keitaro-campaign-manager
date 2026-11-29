@@ -42,7 +42,6 @@ export function useCampaignStreams(createdCampaignId?: number) {
   async function loadStreams() {
     if (!selectedCampaign || isLoadingStreams || isUpdatingDraft) return;
     setIsLoadingStreams(true);
-    setStreams(null);
     setStreamError("");
     setDraftError(null);
 

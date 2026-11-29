@@ -76,7 +76,7 @@ export default function CampaignStreams({ createdCampaignId }: { createdCampaign
         <StreamSection
           key={stream.id}
           stream={stream}
-          disabled={isUpdatingDraft}
+          disabled={isBusy}
           error={draftError?.streamId === stream.id ? draftError.message : undefined}
           onChangeOffer={(action, offerId) => changeDraft(stream.id, action, offerId)}
           onCancel={() => cancelDraft(stream.id)}
