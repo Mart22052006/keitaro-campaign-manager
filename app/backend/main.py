@@ -70,7 +70,11 @@ async def receive_campaign(campaign: CampaignInput):
     )
 
     await keitaro_request("POST", f"/campaigns/{campaign_id}/enable")
-    return {"id": campaign_id}
+    tracker_url = os.environ["KEITARO_BASE_URL"].rstrip("/").removesuffix("/admin_api/v1")
+    return {
+        "id": campaign_id,
+        "editor_url": f"{tracker_url}/admin/#!/campaign.editor/{campaign_id}",
+    }
 
 
 @app.get("/api/offers")

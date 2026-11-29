@@ -1,9 +1,12 @@
 "use client";
 import { useState, type FormEvent } from "react";
 type Offer = { id: number; name: string };
+type CampaignResult = { id: number; editor_url: string };
+
 export default function Home() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState("");
+  const [createdCampaign, setCreatedCampaign] = useState<CampaignResult | null>(null);
   const [offerSearch, setOfferSearch] = useState<{ query: string; offers: Offer[]; }>({ query: "", offers: [] });
 
   async function submitCampaign(event: FormEvent<HTMLFormElement>) {
@@ -18,6 +21,7 @@ export default function Home() {
 
     setIsSubmitting(true);
     setMessage("");
+    setCreatedCampaign(null);
 
     try {
       const response = await fetch("/api/campaigns", {
@@ -31,7 +35,8 @@ export default function Home() {
         return;
       }
 
-      setMessage("Кампания создана.");
+      const created: CampaignResult = await response.json();
+      setCreatedCampaign(created);
     } catch {
       setMessage("Не удалось связаться с сервером.");
     } finally {
@@ -127,7 +132,21 @@ export default function Home() {
           </button>
 
           <p role="status" className="text-sm text-zinc-300">
-            {message}
+            {createdCampaign ? (
+              <>
+                Кампания #{createdCampaign.id} создана. {" "}
+                <a
+                  href={createdCampaign.editor_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-violet-300 underline hover:text-violet-200"
+                >
+                  View in KT
+                </a>
+              </>
+            ) : (
+              message
+            )}
           </p>
         </form>
       </section>
