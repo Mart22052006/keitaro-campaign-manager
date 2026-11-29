@@ -17,10 +17,60 @@ class CampaignInput(BaseModel):
 def campaign_form():
     pass
 
-@app.post("/api/campaigns")
-def receive_campaign(campaign: CampaignInput):
-    return campaign
+@app.post("/api/campaigns", status_code=201)
+async def receive_campaign(campaign: CampaignInput):
+    created = await keitaro_request(
+        "POST",
+        "/campaigns",
+        payload={
+            "name": campaign.name,
+            "domain_id": 1813,
+            "group_id": 10332,
+            "traffic_source_id": 836,
+            "type": "position",
+            "state": "disabled"
+        },
+    )
+    campaign_id = created["id"]
 
+    await keitaro_request(
+        "POST",
+        "/streams",
+        payload={
+            "campaign_id": campaign_id,
+            "name": f"Geo {campaign.country_code}",
+            "type": "regular",
+            "position": 1,
+            "schema": "redirect",
+            "action_type": "http",
+            "action_payload": "https://google.com",
+            "filters": [
+                {
+                    "name": "country",
+                    "mode": "accept",
+                    "payload": [campaign.country_code],
+                }
+            ],
+        },
+    )
+
+    await keitaro_request(
+        "POST",
+        "/streams",
+        payload={
+            "campaign_id": campaign_id,
+            "name": "Офферы",
+            "type": "default",
+            "position": 2,
+            "schema": "landings",
+            "offers": [
+                {"offer_id": campaign.offer_id, "share": 100, "state": "active"}
+            ],
+        },
+    )
+
+    await keitaro_request("POST", f"/campaigns/{campaign_id}/enable")
+    return {"id": campaign_id}
 
 
 @app.get("/api/offers")
@@ -29,16 +79,17 @@ async def search_offers(q: str):
     if not query:
         return []
 
-    offers = await get_keitaro_offers()
+    offers = await keitaro_request("GET", "/offers")
     return [
         {"id": offer["id"], "name": offer["name"]}
         for offer in offers
         if str(offer["id"]).startswith(query)
     ]
 
-async def get_keitaro_offers():
+async def keitaro_request(method: str, path: str, payload: dict | None = None):
     base_url = os.getenv("KEITARO_BASE_URL")
     api_key = os.getenv("KEITARO_API_KEY")
+
     if not base_url or not api_key:
         raise HTTPException(
             status_code=503,
@@ -47,14 +98,16 @@ async def get_keitaro_offers():
 
     try:
         async with httpx.AsyncClient(timeout=5) as client:
-            response = await client.get(
-                f"{base_url.rstrip('/')}/offers",
+            response = await client.request(
+                method,
+                f"{base_url.rstrip('/')}{path}",
                 headers={"Api-Key": api_key},
+                json=payload,
             )
             response.raise_for_status()
-            return response.json()
+            return response.json() if response.content else None
     except (httpx.HTTPError, ValueError) as error:
         raise HTTPException(
             status_code=502,
-            detail="Не удалось загрузить каталог Keitaro",
+            detail="Ошибка запроса к Keitaro",
         ) from error
