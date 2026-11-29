@@ -1,10 +1,14 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import OfferInput from "./offer-input";
 
 type Campaign = { id: number; name: string; editor_url: string };
+type DraftAction = "add" | "remove" | "restore";
 type Stream = {
   id: number;
   name: string;
-  offers: { id: number; name: string; share: number }[];
+  editable_offers: boolean;
+  has_draft: boolean;
+  offers: { id: number; name: string; share: number; removed: boolean }[];
 };
 
 export default function CampaignStreams({ createdCampaignId }: { createdCampaignId?: number }) {
@@ -14,6 +18,7 @@ export default function CampaignStreams({ createdCampaignId }: { createdCampaign
   const [streams, setStreams] = useState<Stream[] | null>(null);
   const [streamError, setStreamError] = useState("");
   const [isLoadingStreams, setIsLoadingStreams] = useState(false);
+  const [isUpdatingDraft, setIsUpdatingDraft] = useState(false);
 
   const selectedCampaign = campaigns?.find((campaign) => String(campaign.id) === selectedId);
 
@@ -72,6 +77,34 @@ export default function CampaignStreams({ createdCampaignId }: { createdCampaign
     }
   }
 
+  async function changeDraft(streamId: number, action: DraftAction, offerId: number) {
+    setIsUpdatingDraft(true);
+    setStreamError("");
+
+    try {
+      const response = await fetch(`/api/streams/${streamId}/draft`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action, offer_id: offerId }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json().catch(() => null);
+        setStreamError(typeof error?.detail === "string" ? error.detail : "Не удалось сохранить черновик.");
+        return false;
+      }
+
+      const updated: Stream = await response.json();
+      setStreams((current) => current?.map((stream) => stream.id === updated.id ? updated : stream) ?? null);
+      return true;
+    } catch {
+      setStreamError("Не удалось сохранить черновик.");
+      return false;
+    } finally {
+      setIsUpdatingDraft(false);
+    }
+  }
+
   return (
     <section
       aria-labelledby="campaign-streams-heading"
@@ -84,7 +117,7 @@ export default function CampaignStreams({ createdCampaignId }: { createdCampaign
         <select
           value={selectedCampaign?.id ?? ""}
           onChange={(event) => selectCampaign(event.currentTarget.value)}
-          disabled={!campaigns?.length || isLoadingStreams}
+          disabled={!campaigns?.length || isLoadingStreams || isUpdatingDraft}
           className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2 disabled:opacity-60"
         >
           <option value="">
@@ -106,7 +139,7 @@ export default function CampaignStreams({ createdCampaignId }: { createdCampaign
       <div className="flex flex-wrap items-center gap-4">
         <button
           type="button"
-          disabled={!selectedCampaign || isLoadingStreams}
+          disabled={!selectedCampaign || isLoadingStreams || isUpdatingDraft}
           onClick={() => void loadStreams()}
           className="rounded-md bg-violet-600 px-4 py-2 font-medium text-white hover:bg-violet-500 disabled:opacity-50"
         >
@@ -134,25 +167,79 @@ export default function CampaignStreams({ createdCampaignId }: { createdCampaign
             <section
               key={stream.id}
               aria-labelledby={`stream-heading-${stream.id}`}
-              className="rounded-md border border-zinc-800 p-3"
+              className={`rounded-md border p-3 ${
+                stream.has_draft ? "border-amber-400/70 bg-amber-950/40" : "border-zinc-800"
+              }`}
             >
               <h3 id={`stream-heading-${stream.id}`} className="font-medium">
                 {stream.name}
+                {stream.has_draft && (
+                  <span className="ml-3 text-xs text-amber-200">Черновик</span>
+                )}
               </h3>
               {stream.offers.length > 0 && (
                 <ul className="mt-2 divide-y divide-zinc-800 text-sm text-zinc-300">
                   {stream.offers.map((offer) => (
-                    <li key={offer.id} className="flex justify-between gap-3 py-2">
-                      <span className="min-w-0 break-words">{offer.name}</span>
+                    <li
+                      key={offer.id}
+                      className={`flex items-start justify-between gap-3 px-2 py-2 ${
+                        offer.removed ? "bg-zinc-800/60 text-zinc-400" : "text-zinc-100"
+                      }`}
+                    >
+                      <span className="min-w-0 flex-1 break-words">{offer.name}</span>
                       <span className="shrink-0 tabular-nums">{offer.share}%</span>
+                      <button
+                        type="button"
+                        disabled={isUpdatingDraft}
+                        onClick={() => void changeDraft(stream.id, offer.removed ? "restore" : "remove", offer.id)}
+                        className="shrink-0 rounded border border-zinc-700 px-2 py-1 hover:bg-zinc-800 disabled:opacity-50"
+                      >
+                        {offer.removed ? "Bring Back" : "Remove"}
+                      </button>
                     </li>
                   ))}
                 </ul>
+              )}
+              {stream.editable_offers && (
+                <AddOfferForm
+                  stream={stream}
+                  disabled={isUpdatingDraft}
+                  onAdd={(offerId) => changeDraft(stream.id, "add", offerId)}
+                />
               )}
             </section>
           ))}
         </div>
       )}
     </section>
+  );
+}
+
+function AddOfferForm({ stream, disabled, onAdd }: {
+  stream: Stream;
+  disabled: boolean;
+  onAdd: (offerId: number) => Promise<boolean>;
+}) {
+  const [offerId, setOfferId] = useState("");
+  const excludedOfferIds = stream.offers.map((offer) => offer.id);
+  const selectedOfferId = Number(offerId);
+  const canAdd = Number.isSafeInteger(selectedOfferId) && selectedOfferId > 0 && !excludedOfferIds.includes(selectedOfferId);
+
+  async function addOffer(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (canAdd && await onAdd(selectedOfferId)) setOfferId("");
+  }
+
+  return (
+    <form onSubmit={addOffer} aria-label={`Добавить оффер в поток ${stream.name}`} className="mt-3 space-y-2">
+      <OfferInput value={offerId} onChange={setOfferId} disabled={disabled} excludedOfferIds={excludedOfferIds} />
+      <button
+        type="submit"
+        disabled={disabled || !canAdd}
+        className="rounded border border-zinc-700 px-3 py-1 text-sm hover:bg-zinc-800 disabled:opacity-50"
+      >
+        Add
+      </button>
+    </form>
   );
 }
