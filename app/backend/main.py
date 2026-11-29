@@ -1,4 +1,4 @@
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Path
 from fastapi.responses import HTMLResponse
 from typing import Annotated
 
@@ -70,11 +70,38 @@ async def receive_campaign(campaign: CampaignInput):
     )
 
     await keitaro_request("POST", f"/campaigns/{campaign_id}/enable")
-    tracker_url = os.environ["KEITARO_BASE_URL"].rstrip("/").removesuffix("/admin_api/v1")
     return {
         "id": campaign_id,
-        "editor_url": f"{tracker_url}/admin/#!/campaign.editor/{campaign_id}",
+        "editor_url": campaign_editor_url(campaign_id),
     }
+
+
+@app.get("/api/campaigns")
+async def list_campaigns():
+    campaigns = []
+    page_size = 100
+    while True:
+        page = await keitaro_request(
+            "GET", f"/campaigns?offset={len(campaigns)}&limit={page_size}"
+        )
+        campaigns.extend(page)
+        if len(page) < page_size:
+            break
+
+    return [
+        {
+            "id": campaign["id"],
+            "name": campaign["name"],
+            "editor_url": campaign_editor_url(campaign["id"]),
+        }
+        for campaign in campaigns
+    ]
+
+
+@app.get("/api/campaigns/{campaign_id}/streams")
+async def list_campaign_streams(campaign_id: Annotated[int, Path(gt=0)]):
+    streams = await keitaro_request("GET", f"/campaigns/{campaign_id}/streams")
+    return [{"id": stream["id"], "name": stream["name"]} for stream in streams]
 
 
 @app.get("/api/offers")
@@ -89,6 +116,12 @@ async def search_offers(q: str):
         for offer in offers
         if str(offer["id"]).startswith(query)
     ]
+
+
+def campaign_editor_url(campaign_id: int) -> str:
+    tracker_url = os.environ["KEITARO_BASE_URL"].rstrip("/").removesuffix("/admin_api/v1")
+    return f"{tracker_url}/admin/#!/campaign.editor/{campaign_id}"
+
 
 async def keitaro_request(method: str, path: str, payload: dict | None = None):
     base_url = os.getenv("KEITARO_BASE_URL")

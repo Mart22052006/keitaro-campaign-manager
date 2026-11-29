@@ -1,5 +1,6 @@
 "use client";
 import { useState, type FormEvent } from "react";
+import CampaignStreams from "./campaign-streams";
 type Offer = { id: number; name: string };
 type CampaignResult = { id: number; editor_url: string };
 
@@ -67,7 +68,7 @@ export default function Home() {
 
 
   return (
-    <main className="min-h-screen bg-zinc-950 px-4 py-12 text-zinc-100">
+    <main className="min-h-screen space-y-6 bg-zinc-950 px-4 py-12 text-zinc-100">
       <section className="mx-auto max-w-md rounded-xl border border-zinc-800 bg-zinc-900 p-6">
         <h1 className="mb-6 text-2xl font-semibold">Создать кампанию</h1>
 
@@ -150,6 +151,7 @@ export default function Home() {
           </p>
         </form>
       </section>
+      <CampaignStreams createdCampaignId={createdCampaign?.id} />
     </main>
   );
 }
