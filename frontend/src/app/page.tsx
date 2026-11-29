@@ -1,9 +1,10 @@
 "use client";
 import { useState, type FormEvent } from "react";
-
+type Offer = { id: number; name: string };
 export default function Home() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [message, setMessage] = useState("");
+  const [offerSearch, setOfferSearch] = useState<{ query: string; offers: Offer[]; }>({ query: "", offers: [] });
 
   async function submitCampaign(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -37,6 +38,28 @@ export default function Home() {
       setIsSubmitting(false);
     }
   }
+  async function searchOffers(query: string) {
+    setOfferSearch({ query, offers: [] });
+
+    const trimmedQuery = query.trim();
+    if (!trimmedQuery) return;
+
+    const params = new URLSearchParams({ q: trimmedQuery });
+
+    try {
+      const response = await fetch(`/api/offers?${params}`);
+      if (!response.ok) return;
+
+      const offers: Offer[] = await response.json();
+      setOfferSearch((current) =>
+        current.query === query ? { query, offers } : current
+      );
+    } catch (error) {
+      console.error("Ошибка поиска офферов", error);
+    }
+  }
+
+
 
   return (
     <main className="min-h-screen bg-zinc-950 px-4 py-12 text-zinc-100">
@@ -68,15 +91,33 @@ export default function Home() {
           <label className="block">
             ID оффера
             <input
+              onChange={(event) => void searchOffers(event.currentTarget.value)}
               name="offer_id"
               type="number"
               min={1}
               step={1}
               required
               className="mt-1 w-full rounded-md border border-zinc-700 bg-zinc-950 px-3 py-2"
+              value={offerSearch.query}
             />
           </label>
-
+          {offerSearch.offers.length > 0 && (
+            <ul className="rounded-md border border-zinc-700 bg-zinc-950">
+              {offerSearch.offers.map((offer) => (
+                <li key={offer.id}>
+                  <button
+                    type="button"
+                    className="w-full px-3 py-2 text-left hover:bg-zinc-800"
+                    onClick={() =>
+                      setOfferSearch({ query: String(offer.id), offers: [] })
+                    }
+                  >
+                    #{offer.id} — {offer.name}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
           <button
             type="submit"
             disabled={isSubmitting}
