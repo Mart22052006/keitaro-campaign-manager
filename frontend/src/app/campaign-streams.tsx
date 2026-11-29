@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 
 type Campaign = { id: number; name: string; editor_url: string };
-type Stream = { id: number; name: string };
+type Stream = {
+  id: number;
+  name: string;
+  offers: { id: number; name: string; share: number }[];
+};
 
 export default function CampaignStreams({ createdCampaignId }: { createdCampaignId?: number }) {
   const [campaigns, setCampaigns] = useState<Campaign[] | null>(null);
@@ -125,11 +129,29 @@ export default function CampaignStreams({ createdCampaignId }: { createdCampaign
         <p role="status" className="text-sm text-zinc-300">У кампании пока нет потоков.</p>
       )}
       {selectedCampaign && streams && streams.length > 0 && (
-        <ul aria-label="Загруженные потоки" className="divide-y divide-zinc-800 rounded-md border border-zinc-800">
+        <div className="space-y-3">
           {streams.map((stream) => (
-            <li key={stream.id} className="px-3 py-2">{stream.name}</li>
+            <section
+              key={stream.id}
+              aria-labelledby={`stream-heading-${stream.id}`}
+              className="rounded-md border border-zinc-800 p-3"
+            >
+              <h3 id={`stream-heading-${stream.id}`} className="font-medium">
+                {stream.name}
+              </h3>
+              {stream.offers.length > 0 && (
+                <ul className="mt-2 divide-y divide-zinc-800 text-sm text-zinc-300">
+                  {stream.offers.map((offer) => (
+                    <li key={offer.id} className="flex justify-between gap-3 py-2">
+                      <span className="min-w-0 break-words">{offer.name}</span>
+                      <span className="shrink-0 tabular-nums">{offer.share}%</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           ))}
-        </ul>
+        </div>
       )}
     </section>
   );

@@ -101,7 +101,31 @@ async def list_campaigns():
 @app.get("/api/campaigns/{campaign_id}/streams")
 async def list_campaign_streams(campaign_id: Annotated[int, Path(gt=0)]):
     streams = await keitaro_request("GET", f"/campaigns/{campaign_id}/streams")
-    return [{"id": stream["id"], "name": stream["name"]} for stream in streams]
+    offers_by_stream = {
+        stream["id"]: stream.get("offers") or []
+        for stream in streams
+        if stream.get("schema") == "landings"
+    }
+
+    offer_names = {}
+    if any(offers_by_stream.values()):
+        catalog = await keitaro_request("GET", "/offers")
+        offer_names = {offer["id"]: offer["name"] for offer in catalog}
+
+    result = []
+    for stream in streams:
+        stream_id = stream["id"]
+        offers = []
+        for offer in offers_by_stream.get(stream_id, []):
+            offer_id = offer["offer_id"]
+            offers.append({
+                "id": offer_id,
+                "name": offer_names.get(offer_id) or f"Оффер #{offer_id}",
+                "share": offer["share"],
+            })
+        result.append({"id": stream_id, "name": stream["name"], "offers": offers})
+
+    return result
 
 
 @app.get("/api/offers")
