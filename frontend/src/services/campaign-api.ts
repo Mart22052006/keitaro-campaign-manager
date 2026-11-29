@@ -16,6 +16,14 @@ export function updateDraft(streamId: number, action: DraftAction, offerId: numb
   return request<Stream>(`/streams/${streamId}/draft`, jsonPost({ action, offer_id: offerId }));
 }
 
+export function discardDraft(streamId: number) {
+  return request<Stream>(`/streams/${streamId}/draft`, { method: "DELETE" });
+}
+
+export function pushDraft(streamId: number) {
+  return request<Stream>(`/streams/${streamId}/draft/publish`, { method: "POST" });
+}
+
 export function searchOffers(query: string, signal: AbortSignal) {
   return request<Offer[]>(`/offers?${new URLSearchParams({ q: query })}`, { signal });
 }

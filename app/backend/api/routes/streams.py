@@ -20,3 +20,13 @@ async def list_campaign_streams(campaign_id: PositiveId, service: Service) -> li
 @router.post("/streams/{stream_id}/draft")
 async def change_stream_draft(stream_id: PositiveId, change: StreamDraftChange, service: Service) -> StreamView:
     return await service.change_draft(stream_id, change)
+
+
+@router.delete("/streams/{stream_id}/draft")
+async def cancel_stream_draft(stream_id: PositiveId, service: Service) -> StreamView:
+    return await service.cancel_draft(stream_id)
+
+
+@router.post("/streams/{stream_id}/draft/publish")
+async def publish_stream_draft(stream_id: PositiveId, service: Service) -> StreamView:
+    return await service.publish_draft(stream_id)

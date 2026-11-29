@@ -15,43 +15,90 @@ class StreamService:
 
     async def list_streams(self, campaign_id: int) -> list[StreamView]:
         streams = await self.keitaro.request("GET", f"/campaigns/{campaign_id}/streams")
-        editable = [stream for stream in streams if stream.get("schema") == "landings"]
-        drafts = await self.drafts.get_many([stream["id"] for stream in editable]) if editable else {}
+        editable_ids = [stream["id"] for stream in streams if stream.get("schema") == "landings"]
+        drafts = await self.drafts.get_many(editable_ids) if editable_ids else {}
+        views = []
+        for stream in streams:
+            record = drafts.get(stream["id"])
+            draft = record.offers if record is not None else None
+            metadata = record.published_metadata if record is not None else []
+            offers = draft if draft is not None else published_offers(stream, metadata)
+            views.append((stream, offers, draft is not None))
 
-        offers_by_stream = {
-            stream["id"]: drafts[stream["id"]] if stream["id"] in drafts else published_offers(stream)
-            for stream in editable
-        }
-        names = await self.offers.names() if any(offers_by_stream.values()) else {}
-        return [
-            stream_view(stream, offers_by_stream.get(stream["id"], []), names, stream["id"] in drafts)
-            for stream in streams
-        ]
+        names = await self.offers.names() if any(offers for _, offers, _ in views) else {}
+        return [stream_view(stream, offers, names, has_draft) for stream, offers, has_draft in views]
 
     async def change_draft(self, stream_id: int, change: StreamDraftChange) -> StreamView:
+        async with self.drafts.edit(stream_id) as record:
+            stream = await self.get_editable_stream(stream_id)
+            names = await self.offers.names()
+            if change.action == "add" and change.offer_id not in names:
+                raise ApiError(404, "Оффер отсутствует в каталоге Keitaro.")
+
+            current = record.offers
+            if current is None:
+                current = published_offers(stream, record.published_metadata)
+            updated = apply_offer_change(current, change.action, change.offer_id)
+            if updated is not None:
+                record.offers = updated
+            return stream_view(stream, current if updated is None else updated, names, record.offers is not None)
+
+    async def cancel_draft(self, stream_id: int) -> StreamView:
+        async with self.drafts.edit(stream_id) as record:
+            stream = await self.get_editable_stream(stream_id)
+            offers = published_offers(stream, record.published_metadata)
+            names = await self.offers.names()
+            record.offers = None
+            return stream_view(stream, offers, names, has_draft=False)
+
+    async def publish_draft(self, stream_id: int) -> StreamView:
+        async with self.drafts.edit(stream_id) as record:
+            stream = await self.get_editable_stream(stream_id)
+            names = await self.offers.names()
+            if record.offers is not None:
+                active = [
+                    {"offer_id": offer["offer_id"], "share": offer["share"], "state": "active"}
+                    for offer in record.offers
+                    if not offer["removed"]
+                ]
+                result = await self.keitaro.request("PUT", f"/streams/{stream_id}", payload={"offers": active})
+                actual = result.get("offers") if isinstance(result, dict) else None
+                stream["offers"] = actual if isinstance(actual, list) else active
+                record.published_metadata = [
+                    offer for offer in record.offers if offer["removed"] or offer.get("pinned")
+                ]
+                record.offers = None
+
+            offers = published_offers(stream, record.published_metadata)
+            return stream_view(stream, offers, names, has_draft=False)
+
+    async def get_editable_stream(self, stream_id: int) -> dict:
         stream = await self.keitaro.request("GET", f"/streams/{stream_id}")
         if stream.get("schema") != "landings":
             raise ApiError(409, "Этот поток не поддерживает офферы.")
-
-        names = await self.offers.names()
-        if change.action == "add" and change.offer_id not in names:
-            raise ApiError(404, "Оффер отсутствует в каталоге Keitaro.")
-
-        published = published_offers(stream)
-
-        def edit(current: list[DraftOffer] | None) -> list[DraftOffer] | None:
-            offers = current if current is not None else published
-            return apply_offer_change(offers, change.action, change.offer_id)
-
-        updated = await self.drafts.update(stream_id, edit)
-        return stream_view(stream, published if updated is None else updated, names, updated is not None)
+        return stream
 
 
-def published_offers(stream: dict) -> list[DraftOffer]:
-    return [
-        {"offer_id": offer["offer_id"], "share": offer["share"], "removed": False}
-        for offer in stream.get("offers") or []
-    ]
+def published_offers(stream: dict, metadata: list[DraftOffer]) -> list[DraftOffer]:
+    if stream.get("schema") != "landings":
+        return []
+
+    previous = {offer["offer_id"]: offer for offer in metadata}
+    offers: list[DraftOffer] = []
+    for offer in stream.get("offers") or []:
+        offer_id = offer["offer_id"]
+        share = offer["share"]
+        saved = previous.get(offer_id)
+        offers.append({
+            "offer_id": offer_id,
+            "share": share,
+            "removed": False,
+            "pinned": bool(saved and saved.get("pinned") and saved["share"] == share),
+        })
+
+    active_ids = {offer["offer_id"] for offer in offers}
+    offers.extend(offer for offer in metadata if offer["removed"] and offer["offer_id"] not in active_ids)
+    return offers
 
 
 def stream_view(
@@ -68,6 +115,7 @@ def stream_view(
                 name=names.get(offer["offer_id"]) or f"Оффер #{offer['offer_id']}",
                 share=offer["share"],
                 removed=offer["removed"],
+                pinned=offer.get("pinned", False),
             )
             for offer in offers
         ],
@@ -86,6 +134,15 @@ def apply_offer_change(
                 raise ApiError(409, "Верните удалённый оффер через Bring Back.")
             return None
         offers.append({"offer_id": offer_id, "share": 0, "removed": False})
+    elif action in ("pin", "unpin"):
+        if existing is None or existing["removed"]:
+            raise ApiError(409, "Закреплять долю можно у активного оффера.")
+        pinned = action == "pin"
+        if existing.get("pinned", False) == pinned:
+            return None
+        if pinned and (not 0 <= existing["share"] <= 100 or existing["share"] % 1):
+            raise ApiError(409, "Закрепить можно только целую долю от 0 до 100%.")
+        existing["pinned"] = pinned
     else:
         if existing is None:
             raise ApiError(404, "Оффер отсутствует в потоке.")
@@ -95,10 +152,23 @@ def apply_offer_change(
         existing["removed"] = removed
         if removed:
             existing["share"] = 0
+            existing["pinned"] = False
 
-    active = [offer for offer in offers if not offer["removed"]]
-    if active:
-        share, remainder = divmod(100, len(active))
-        for index, offer in enumerate(active):
-            offer["share"] = share + int(index < remainder)
+    redistribute_shares(offers)
     return offers
+
+
+def redistribute_shares(offers: list[DraftOffer]) -> None:
+    active = [offer for offer in offers if not offer["removed"]]
+    if not active:
+        return
+
+    unlocked = [offer for offer in active if not offer.get("pinned")]
+    remaining = 100 - sum(int(offer["share"]) for offer in active if offer.get("pinned"))
+    if remaining < 0 or (not unlocked and remaining):
+        raise ApiError(409, "Снимите закрепление доли, чтобы распределить 100%.")
+
+    if unlocked:
+        share, remainder = divmod(remaining, len(unlocked))
+        for index, offer in enumerate(unlocked):
+            offer["share"] = share + int(index < remainder)

@@ -9,11 +9,14 @@ export default function CampaignStreams({ createdCampaignId }: { createdCampaign
     selectedCampaign,
     streams,
     streamError,
+    draftError,
     isLoadingStreams,
     isUpdatingDraft,
     selectCampaign,
     loadStreams,
     changeDraft,
+    cancelDraft,
+    publishDraft,
   } = useCampaignStreams(createdCampaignId);
   const isBusy = isLoadingStreams || isUpdatingDraft;
 
@@ -74,7 +77,10 @@ export default function CampaignStreams({ createdCampaignId }: { createdCampaign
           key={stream.id}
           stream={stream}
           disabled={isUpdatingDraft}
+          error={draftError?.streamId === stream.id ? draftError.message : undefined}
           onChangeOffer={(action, offerId) => changeDraft(stream.id, action, offerId)}
+          onCancel={() => cancelDraft(stream.id)}
+          onPublish={() => publishDraft(stream.id)}
         />
       ))}
     </section>

@@ -1,4 +1,4 @@
-from typing import Annotated, Literal, TypedDict
+from typing import Annotated, Literal, NotRequired, TypedDict
 
 from pydantic import BaseModel, Field, StringConstraints
 
@@ -26,6 +26,7 @@ class Offer(BaseModel):
 class OfferShare(Offer):
     share: int | float
     removed: bool
+    pinned: bool
 
 
 class StreamView(BaseModel):
@@ -36,7 +37,7 @@ class StreamView(BaseModel):
     offers: list[OfferShare]
 
 
-DraftAction = Literal["add", "remove", "restore"]
+DraftAction = Literal["add", "remove", "restore", "pin", "unpin"]
 
 
 class StreamDraftChange(BaseModel):
@@ -48,3 +49,4 @@ class DraftOffer(TypedDict):
     offer_id: int
     share: int | float
     removed: bool
+    pinned: NotRequired[bool]
