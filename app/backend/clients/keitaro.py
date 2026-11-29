@@ -37,4 +37,4 @@ class KeitaroClient:
 
     def campaign_editor_url(self, campaign_id: int) -> str:
         tracker_url = self.base_url.removesuffix("/admin_api/v1")
-        return f"{tracker_url}/admin/#!/campaign.editor/{campaign_id}"
+        return f"{tracker_url}/admin/#!/campaign/{campaign_id}/main"
