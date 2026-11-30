@@ -4,14 +4,13 @@
 
 ## Установка
 
-Понадобятся Python 3.13, Node.js 24 с npm и запущенный PostgreSQL. Миграции и сквозной сценарий проверены на PostgreSQL 15.
+Понадобятся Python 3.13, Poetry 2.x, Node.js 24 с npm и запущенный PostgreSQL. Миграции и сквозной сценарий проверены на PostgreSQL 15. [Установка Poetry](https://python-poetry.org/docs/#installation)
 
 ```bash
 git clone --branch feat/keitaro-campaign-manager https://github.com/Mart22052006/keitaro-campaign-manager.git
 cd keitaro-campaign-manager
-python3 -m venv ../keitaro-venv
-source ../keitaro-venv/bin/activate
-python -m pip install -r requirements.txt
+poetry env use python3.13
+poetry install
 npm --prefix frontend ci
 ```
 
@@ -41,12 +40,12 @@ cp -n app/backend/.env.example app/backend/.env
 createdb -h 127.0.0.1 -p 5432 keitaro_campaign_manager
 ```
 
-Из корня проекта с активированным виртуальным окружением примените миграции. `current` показывает применённую версию, а `check` сверяет схему с моделями SQLAlchemy.
+Примените миграции из корня проекта. `current` показывает применённую версию, а `check` сверяет схему с моделями SQLAlchemy.
 
 ```bash
-python -m alembic upgrade head
-python -m alembic current
-python -m alembic check
+poetry run alembic upgrade head
+poetry run alembic current
+poetry run alembic check
 ```
 
 ## Запуск
@@ -54,20 +53,19 @@ python -m alembic check
 Запустите FastAPI из корня проекта в первом терминале. Скрипт запускает два воркера Uvicorn.
 
 ```bash
-source ../keitaro-venv/bin/activate
-bash app/backend/run.sh
+poetry run bash app/backend/run.sh
 ```
 
 Чтобы задать другое число воркеров, передайте переменную `KEITARO_API_WORKERS` при запуске.
 
 ```bash
-KEITARO_API_WORKERS=4 bash app/backend/run.sh
+KEITARO_API_WORKERS=4 poetry run bash app/backend/run.sh
 ```
 
 Для разработки с автоматической перезагрузкой используйте отдельную команду.
 
 ```bash
-python -m uvicorn app.backend.main:app --reload --env-file app/backend/.env --host 127.0.0.1 --port 8000
+poetry run uvicorn app.backend.main:app --reload --env-file app/backend/.env --host 127.0.0.1 --port 8000
 ```
 
 Из того же каталога во втором терминале запустите Next.js.
