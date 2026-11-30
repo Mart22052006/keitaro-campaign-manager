@@ -1,4 +1,4 @@
 from ..base import Base
-from .stream_draft_entity import StreamDraft
+from .stream_drafts_entity import StreamDraft
 
 __all__ = ["Base", "StreamDraft"]

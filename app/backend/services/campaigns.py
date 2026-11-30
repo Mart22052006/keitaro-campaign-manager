@@ -1,6 +1,6 @@
 from ..clients.keitaro import KeitaroClient
 from ..core.config import KeitaroSettings
-from ..schemas import CampaignInput, CampaignResult, CampaignSummary
+from ..models import CampaignInput, CampaignResult, CampaignSummary
 
 
 class CampaignService:

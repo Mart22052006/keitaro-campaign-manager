@@ -2,7 +2,7 @@ from ..clients.keitaro import KeitaroClient
 from ..core.errors import ApiError
 from ..database.entities import StreamDraft
 from ..repositories.stream_drafts import StreamDraftRepository
-from ..schemas import DraftAction, DraftOffer, OfferShare, StreamDraftChange, StreamView
+from ..models import DraftAction, DraftOffer, OfferShare, StreamDraftChange, StreamView
 from .offers import OfferService
 
 

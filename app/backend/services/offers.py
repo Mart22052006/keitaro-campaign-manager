@@ -1,5 +1,5 @@
 from ..clients.keitaro import KeitaroClient
-from ..schemas import Offer
+from ..models import Offer
 
 
 class OfferService:

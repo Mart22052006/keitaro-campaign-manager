@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path
 
-from ...schemas import StreamDraftChange, StreamView
+from ...models import StreamDraftChange, StreamView
 from ...services.streams import StreamService
 from ..dependencies import get_stream_service
 

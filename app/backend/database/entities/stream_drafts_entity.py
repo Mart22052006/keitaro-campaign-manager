@@ -2,7 +2,7 @@ from sqlalchemy import BigInteger, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
-from ...schemas import DraftOffer
+from ...models import DraftOffer
 from ..base import Base
 
 

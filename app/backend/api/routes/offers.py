@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from ...schemas import Offer
+from ...models import Offer
 from ...services.offers import OfferService
 from ..dependencies import get_offer_service
 

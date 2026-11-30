@@ -2,7 +2,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends
 
-from ...schemas import CampaignInput, CampaignResult, CampaignSummary
+from ...models import CampaignInput, CampaignResult, CampaignSummary
 from ...services.campaigns import CampaignService
 from ..dependencies import get_campaign_service
 
