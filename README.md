@@ -4,8 +4,7 @@
 
 ## Установка
 
-Понадобятся Python 3.13, Poetry 2.x, Node.js 24 с npm и запущенный PostgreSQL. Миграции и сквозной сценарий проверены на PostgreSQL 15. [Установка Poetry](https://python-poetry.org/docs/#installation)
-
+Понадобятся Python 3.13, Poetry 2.x, Node.js 24 с npm и запущенный PostgreSQL 15.
 ```bash
 git clone --branch feat/keitaro-campaign-manager https://github.com/Mart22052006/keitaro-campaign-manager.git
 cd keitaro-campaign-manager
@@ -26,21 +25,21 @@ cp -n app/backend/.env.example app/backend/.env
 
 | Переменная | Назначение |
 | --- | --- |
-| `KEITARO_BASE_URL` | Адрес Admin API. Шаблон указывает на учебный стенд и содержит суффикс `/admin_api/v1`. |
+| `KEITARO_BASE_URL` | Адрес Admin API. |
 | `KEITARO_API_KEY` | Ключ аккаунта на стенде. |
-| `KEITARO_DOMAIN_ID`, `KEITARO_GROUP_ID`, `KEITARO_TRAFFIC_SOURCE_ID` | Домен, группа и источник для новых кампаний. Для стенда используются `1813`, `10332` и `836`. |
-| `DB_HOST`, `DB_PORT`, `DB_NAME` | Адрес, порт и база PostgreSQL. В шаблоне заданы `127.0.0.1`, `5432` и `keitaro_campaign_manager`. |
-| `DB_USER`, `DB_PASS` | Роль PostgreSQL и её пароль. Пустой `DB_USER` использует имя пользователя ОС. `DB_PASS` можно оставить пустым, если локальное подключение допускается без пароля. |
+| `KEITARO_DOMAIN_ID`, `KEITARO_GROUP_ID`, `KEITARO_TRAFFIC_SOURCE_ID` | Домен, группа и источник для новых кампаний. |
+| `DB_HOST`, `DB_PORT`, `DB_NAME` | Адрес, порт и база PostgreSQL. |
+| `DB_USER`, `DB_PASS` | Роль PostgreSQL и её пароль. Пустой `DB_USER` использует имя пользователя ОС. |
 
 ## База данных и миграции
 
-Создайте базу один раз. Команда ниже подходит для настроек из шаблона, если у вашей локальной роли есть право создавать базы. Для другой роли, хоста или порта укажите параметры из `.env`.
+Создайте базу один раз.
 
 ```bash
 createdb -h 127.0.0.1 -p 5432 keitaro_campaign_manager
 ```
 
-Примените миграции из корня проекта. `current` показывает применённую версию, а `check` сверяет схему с моделями SQLAlchemy.
+Примените и сверте версию миграции из корня проекта.
 
 ```bash
 poetry run alembic upgrade head
