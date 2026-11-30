@@ -1,12 +1,9 @@
 from sqlalchemy import BigInteger, text
 from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column
 
-from ..schemas import DraftOffer
-
-
-class Base(DeclarativeBase):
-    pass
+from ...schemas import DraftOffer
+from ..base import Base
 
 
 class StreamDraft(Base):

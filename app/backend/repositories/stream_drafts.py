@@ -4,7 +4,7 @@ from contextlib import asynccontextmanager
 from sqlalchemy import func, select
 
 from ..database.db import Database
-from ..database.models import StreamDraft
+from ..database.entities import StreamDraft
 
 
 class StreamDraftRepository:
@@ -14,7 +14,6 @@ class StreamDraftRepository:
     @asynccontextmanager
     async def edit(self, stream_id: int) -> AsyncIterator[StreamDraft]:
         async with self.database.sessions.begin() as session:
-            # Serialize changes even when the stream has no draft row yet.
             await session.execute(select(func.pg_advisory_xact_lock(stream_id)))
             draft = await session.get(StreamDraft, stream_id)
             is_new = draft is None

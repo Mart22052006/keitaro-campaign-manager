@@ -5,7 +5,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
 from app.backend.core.config import get_database_url
-from app.backend.database.models import Base
+from app.backend.database.entities import Base
 
 
 def run_migrations_offline() -> None:
