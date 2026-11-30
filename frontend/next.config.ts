@@ -1,7 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  output: process.env.NEXT_STANDALONE === "1" ? "standalone" : undefined,
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {
@@ -13,13 +13,15 @@ const nextConfig: NextConfig = {
     },
   },
   async rewrites() {
-  return [
-    {
-      source: "/api/:path*",
-      destination: "http://127.0.0.1:8000/api/:path*",
-    },
-  ];
-},
+    const backendUrl = process.env.BACKEND_URL ?? "http://127.0.0.1:8000";
+
+    return [
+      {
+        source: "/api/:path*",
+        destination: `${backendUrl}/api/:path*`,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

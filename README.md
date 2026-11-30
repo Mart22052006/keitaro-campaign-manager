@@ -76,6 +76,25 @@ npm --prefix frontend run dev
 
 По умолчанию Next.js слушает порт `3000` и перенаправляет `/api/*` в FastAPI на `127.0.0.1:8000`. [Интерфейс](http://localhost:3000/) · [OpenAPI](http://127.0.0.1:8000/docs)
 
+## Запуск через Docker Compose
+
+Подготовьте `app/backend/.env` по инструкции выше. Для контейнеров Compose задаёт собственные `DB_*`, а настройки Keitaro берёт из этого файла.
+
+```bash
+docker compose up --build -d
+docker compose ps
+```
+
+Compose запускает PostgreSQL 15, применяет миграции Alembic и затем поднимает FastAPI и Next.js. Данные хранятся в томе `postgres-data`. База доступна внутри сети Compose. [Интерфейс](http://localhost:3000/) · [OpenAPI](http://127.0.0.1:8000/docs)
+
+Если порты заняты локальными серверами, задайте другие при запуске.
+
+```bash
+FRONTEND_PORT=13000 BACKEND_PORT=18000 docker compose up --build -d
+```
+
+Остановите контейнеры командой `docker compose down`. Том PostgreSQL сохранится.
+
 ## Форматирование и линтеры
 
 Проверки из корня проекта после `poetry install` и `npm --prefix frontend ci`.

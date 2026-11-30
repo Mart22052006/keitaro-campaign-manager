@@ -1,0 +1,13 @@
+**
+!pyproject.toml
+!poetry.lock
+!alembic.ini
+!app/
+!app/backend/
+!app/backend/**
+**/.env
+**/.env.*
+**/.venv
+**/__pycache__
+**/*.py[cod]
+**/keitaro.sqlite3*
