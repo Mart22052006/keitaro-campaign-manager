@@ -76,6 +76,18 @@ npm --prefix frontend run dev
 
 По умолчанию Next.js слушает порт `3000` и перенаправляет `/api/*` в FastAPI на `127.0.0.1:8000`. [Интерфейс](http://localhost:3000/) · [OpenAPI](http://127.0.0.1:8000/docs)
 
+## Форматирование и линтеры
+
+Проверки из корня проекта после `poetry install` и `npm --prefix frontend ci`.
+
+```bash
+poetry run ruff check app/backend
+poetry run black --check app/backend
+npm --prefix frontend run format:check
+```
+
+Чтобы применить форматирование, выполните `poetry run black app/backend` для Python или `npm --prefix frontend run format` для TypeScript и TSX.
+
 ## Сценарий проверки
 
 1. Создайте кампанию с кодом страны `AU` и оффером `18001`. В форме появятся ID кампании и ссылка **View in KT**.
