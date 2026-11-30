@@ -5,7 +5,6 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
-from ..clients.keitaro import KeitaroClient
 from ..core.config import get_database_url, get_keitaro_settings
 from ..core.containers import Container
 from ..core.errors import ApiError
@@ -26,8 +25,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         async with httpx.AsyncClient(timeout=5) as http:
             settings = get_keitaro_settings()
-            keitaro = KeitaroClient(http, settings.base_url, settings.api_key)
-            app.state.container = Container(database, keitaro, settings)
+            app.state.container = Container(database=database, http=http, settings=settings)
             yield
     finally:
         await database.engine.dispose()
